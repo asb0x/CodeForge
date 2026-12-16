@@ -16,4 +16,5 @@ dependencies {
     implementation(libs.tink.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }
