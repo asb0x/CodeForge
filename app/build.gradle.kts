@@ -91,3 +91,22 @@ dependencies {
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
+
+tasks.register("auditManifestPermissions") {
+    doLast {
+        val manifestText = file("src/main/AndroidManifest.xml").readText()
+        val forbidden = listOf(
+            "MANAGE_EXTERNAL_STORAGE",
+            "QUERY_ALL_PACKAGES",
+            "READ_EXTERNAL_STORAGE",
+            "WRITE_EXTERNAL_STORAGE",
+            "REQUEST_INSTALL_PACKAGES",
+        )
+        val found = forbidden.filter { it in manifestText }
+        if (found.isNotEmpty()) {
+            error("Forbidden permissions detected in AndroidManifest.xml: $found")
+        }
+        println("Manifest permissions audit passed (zero forbidden permissions).")
+    }
+}
+

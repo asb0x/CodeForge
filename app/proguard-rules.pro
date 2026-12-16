@@ -1,3 +1,6 @@
 -keep class io.github.rosemoe.sora.** { *; }
 -dontwarn org.eclipse.jgit.**
 -dontwarn org.slf4j.**
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
+-dontwarn kotlin.Cloneable$DefaultImpls
