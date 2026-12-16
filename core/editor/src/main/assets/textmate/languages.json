@@ -1,0 +1,64 @@
+{
+  "languages": [
+    {
+      "grammar": "textmate/python.tmLanguage.json",
+      "name": "python",
+      "scopeName": "source.python",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/c.tmLanguage.json",
+      "name": "c",
+      "scopeName": "source.c",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/cpp.tmLanguage.json",
+      "name": "cpp",
+      "scopeName": "source.cpp",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/javascript.tmLanguage.json",
+      "name": "javascript",
+      "scopeName": "source.js",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/lua.tmLanguage.json",
+      "name": "lua",
+      "scopeName": "source.lua",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/html.tmLanguage.json",
+      "name": "html",
+      "scopeName": "text.html.basic",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/css.tmLanguage.json",
+      "name": "css",
+      "scopeName": "source.css",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/shell.tmLanguage.json",
+      "name": "shell",
+      "scopeName": "source.shell",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/json.tmLanguage.json",
+      "name": "json",
+      "scopeName": "source.json",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    },
+    {
+      "grammar": "textmate/markdown.tmLanguage.json",
+      "name": "markdown",
+      "scopeName": "text.html.markdown",
+      "languageConfiguration": "textmate/c-like.language-configuration.json"
+    }
+  ]
+}

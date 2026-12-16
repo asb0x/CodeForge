@@ -1,0 +1,11 @@
+{
+  "scopeName": "source.shell",
+  "name": "Shell",
+  "patterns": [
+    { "name": "comment.line.number-sign.shell", "match": "#.*$" },
+    { "name": "string.quoted.double.shell", "begin": "\"", "end": "\"" },
+    { "name": "string.quoted.single.shell", "begin": "'", "end": "'" },
+    { "name": "keyword.control.shell", "match": "\\b(if|then|elif|else|fi|for|in|do|done|while|case|esac|function|return|exit|export|local|echo|printf|cd|ls|cat|grep|sed|awk)\\b" },
+    { "name": "variable.other.shell", "match": "\\$[a-zA-Z_][a-zA-Z0-9_]*|\\$\\{[^}]+\\}" }
+  ]
+}

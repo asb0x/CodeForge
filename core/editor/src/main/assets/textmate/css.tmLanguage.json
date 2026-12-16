@@ -1,0 +1,10 @@
+{
+  "scopeName": "source.css",
+  "name": "CSS",
+  "patterns": [
+    { "name": "comment.block.css", "begin": "/\\*", "end": "\\*/" },
+    { "name": "support.type.property-name.css", "match": "\\b[a-z-]+(?=\\s*:)" },
+    { "name": "constant.numeric.css", "match": "#[0-9a-fA-F]{3,8}|\\b\\d+(\\.\\d+)?(px|rem|em|%|vh|vw)?\\b" },
+    { "name": "string.quoted.double.css", "begin": "\"", "end": "\"" }
+  ]
+}

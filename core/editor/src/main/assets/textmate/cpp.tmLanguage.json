@@ -1,0 +1,8 @@
+{
+  "scopeName": "source.cpp",
+  "name": "C++",
+  "patterns": [
+    { "include": "source.c" },
+    { "name": "keyword.control.cpp", "match": "\\b(namespace|using|class|public|private|protected|virtual|override|final|template|typename|auto|constexpr|consteval|noexcept|new|delete|try|catch|throw|nullptr|co_await|co_yield|co_return)\\b" }
+  ]
+}

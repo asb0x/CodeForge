@@ -1,0 +1,11 @@
+{
+  "scopeName": "text.html.basic",
+  "name": "HTML",
+  "patterns": [
+    { "name": "comment.block.html", "begin": "<!--", "end": "-->" },
+    { "name": "entity.name.tag.html", "match": "</?[a-zA-Z0-9-]+|\\s*/?>" },
+    { "name": "entity.other.attribute-name.html", "match": "\\b[a-zA-Z-]+(?=\\s*=)" },
+    { "name": "string.quoted.double.html", "begin": "\"", "end": "\"" },
+    { "name": "string.quoted.single.html", "begin": "'", "end": "'" }
+  ]
+}

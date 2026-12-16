@@ -1,0 +1,15 @@
+{
+  "scopeName": "source.c",
+  "name": "C",
+  "patterns": [
+    { "name": "comment.line.double-slash.c", "match": "//.*$" },
+    { "name": "comment.block.c", "begin": "/\\*", "end": "\\*/" },
+    { "name": "keyword.control.directive.c", "match": "^\\s*#\\s*(include|define|ifdef|ifndef|endif|pragma|if|else|elif)\\b.*$" },
+    { "name": "string.quoted.double.c", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.c", "match": "\\\\." }] },
+    { "name": "string.quoted.single.c", "begin": "'", "end": "'" },
+    { "name": "keyword.control.c", "match": "\\b(if|else|for|while|do|switch|case|default|break|continue|return|goto|sizeof|typedef|struct|union|enum|static|extern|const|volatile|inline)\\b" },
+    { "name": "storage.type.c", "match": "\\b(void|char|short|int|long|float|double|signed|unsigned|bool|size_t|uint8_t|uint32_t|int32_t|int64_t)\\b" },
+    { "name": "constant.numeric.c", "match": "\\b(0x[0-9a-fA-F]+|\\d+(\\.\\d+)?[fFlLuU]*)\\b" },
+    { "name": "constant.language.c", "match": "\\b(NULL|true|false)\\b" }
+  ]
+}

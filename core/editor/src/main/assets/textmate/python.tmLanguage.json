@@ -1,0 +1,16 @@
+{
+  "scopeName": "source.python",
+  "name": "Python",
+  "patterns": [
+    { "name": "comment.line.number-sign.python", "match": "#.*$" },
+    { "name": "string.quoted.triple.python", "begin": "\"\"\"", "end": "\"\"\"" },
+    { "name": "string.quoted.double.python", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.python", "match": "\\\\." }] },
+    { "name": "string.quoted.single.python", "begin": "'", "end": "'", "patterns": [{ "name": "constant.character.escape.python", "match": "\\\\." }] },
+    { "name": "keyword.control.python", "match": "\\b(def|class|return|if|elif|else|for|while|break|continue|pass|import|from|as|with|try|except|finally|raise|yield|lambda|async|await|in|is|not|and|or|assert|del|global|nonlocal|match|case)\\b" },
+    { "name": "constant.language.python", "match": "\\b(True|False|None|self|cls)\\b" },
+    { "name": "support.function.builtin.python", "match": "\\b(print|len|range|enumerate|zip|map|filter|sorted|list|dict|set|tuple|int|float|str|bool|open|type|isinstance|super|sum|min|max|abs)\\b" },
+    { "name": "constant.numeric.python", "match": "\\b(0x[0-9a-fA-F]+|0b[01]+|\\d+(\\.\\d+)?)\\b" },
+    { "name": "entity.name.function.python", "match": "(?<=def\\s)[a-zA-Z_][a-zA-Z0-9_]*" },
+    { "name": "entity.name.type.class.python", "match": "(?<=class\\s)[a-zA-Z_][a-zA-Z0-9_]*" }
+  ]
+}

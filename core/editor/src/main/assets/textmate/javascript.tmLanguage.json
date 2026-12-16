@@ -1,0 +1,15 @@
+{
+  "scopeName": "source.js",
+  "name": "JavaScript",
+  "patterns": [
+    { "name": "comment.line.double-slash.js", "match": "//.*$" },
+    { "name": "comment.block.js", "begin": "/\\*", "end": "\\*/" },
+    { "name": "string.quoted.double.js", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.js", "match": "\\\\." }] },
+    { "name": "string.quoted.single.js", "begin": "'", "end": "'", "patterns": [{ "name": "constant.character.escape.js", "match": "\\\\." }] },
+    { "name": "string.template.js", "begin": "`", "end": "`" },
+    { "name": "keyword.control.js", "match": "\\b(const|let|var|function|return|if|else|for|while|do|switch|case|default|break|continue|class|extends|super|import|export|from|async|await|try|catch|finally|throw|new|typeof|instanceof|in|of|yield)\\b" },
+    { "name": "constant.language.js", "match": "\\b(true|false|null|undefined|NaN|Infinity|this)\\b" },
+    { "name": "support.function.js", "match": "\\b(console|Math|JSON|Promise|Array|Object|Map|Set|fetch|setTimeout|setInterval)\\b" },
+    { "name": "constant.numeric.js", "match": "\\b(0x[0-9a-fA-F]+|\\d+(\\.\\d+)?)\\b" }
+  ]
+}

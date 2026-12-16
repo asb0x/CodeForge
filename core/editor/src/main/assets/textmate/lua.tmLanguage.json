@@ -1,0 +1,14 @@
+{
+  "scopeName": "source.lua",
+  "name": "Lua",
+  "patterns": [
+    { "name": "comment.block.lua", "begin": "--\\[\\[", "end": "\\]\\]" },
+    { "name": "comment.line.double-dash.lua", "match": "--.*$" },
+    { "name": "string.quoted.double.lua", "begin": "\"", "end": "\"" },
+    { "name": "string.quoted.single.lua", "begin": "'", "end": "'" },
+    { "name": "keyword.control.lua", "match": "\\b(local|function|end|return|if|then|elseif|else|for|in|while|do|repeat|until|break|and|or|not)\\b" },
+    { "name": "constant.language.lua", "match": "\\b(true|false|nil)\\b" },
+    { "name": "support.function.lua", "match": "\\b(print|pairs|ipairs|tostring|tonumber|require|table|string|math|io|os)\\b" },
+    { "name": "constant.numeric.lua", "match": "\\b(0x[0-9a-fA-F]+|\\d+(\\.\\d+)?)\\b" }
+  ]
+}

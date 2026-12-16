@@ -223,8 +223,7 @@ class ProjectFileRepository @Inject constructor(
                     f.readText(Charsets.UTF_8)
                 } else {
                     context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val bytes = stream.readNBytes(maxBytes + 1)
-                        check(bytes.size <= maxBytes) { "File exceeds ${maxBytes / (1024 * 1024)} MB limit" }
+                        val bytes = readBoundedBytes(stream, maxBytes)
                         bytes.toString(Charsets.UTF_8)
                     } ?: error("Cannot open input stream for $fileUriString")
                 }
@@ -461,6 +460,20 @@ class ProjectFileRepository @Inject constructor(
                 onFailure = { AppResult.Error(it.message ?: "Staging failed", it) },
             )
         }
+
+    private fun readBoundedBytes(stream: java.io.InputStream, maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = stream.read(buf)
+            if (read <= 0) break
+            total += read
+            check(total <= maxBytes) { "File exceeds ${maxBytes / (1024 * 1024)} MB limit" }
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
 
     private fun resolveDocument(uri: Uri): DocumentFile? =
         DocumentFile.fromTreeUri(context, uri) ?: DocumentFile.fromSingleUri(context, uri)
