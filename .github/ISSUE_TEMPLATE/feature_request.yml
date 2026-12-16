@@ -1,0 +1,16 @@
+name: Feature Request
+description: Propose a language grammar, runtime improvement, or UI enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Why is this valuable for mobile coding?
+    validations:
+      required: true
