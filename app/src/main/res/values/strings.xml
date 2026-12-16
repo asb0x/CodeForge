@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CodeForge</string>
+    <string name="title_runtime_python">Python Runtime</string>
+    <string name="title_runtime_js">JavaScript Runtime</string>
+    <string name="title_runtime_c">C Runtime</string>
+    <string name="title_runtime_lua">Lua Runtime</string>
+</resources>

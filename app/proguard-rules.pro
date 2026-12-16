@@ -1,0 +1,3 @@
+-keep class io.github.rosemoe.sora.** { *; }
+-dontwarn org.eclipse.jgit.**
+-dontwarn org.slf4j.**

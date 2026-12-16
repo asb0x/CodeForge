@@ -1,0 +1,9 @@
+CodeForge
+Copyright 2026 CodeForge Contributors
+
+This product includes software licensed under Apache-2.0 and compatible open-source licenses.
+See THIRD_PARTY_LICENSES.md for full third-party attribution and license notices.
+
+Dynamic linking notice:
+sora-editor (io.github.rosemoe:editor*) is licensed under LGPL-2.1 and is included
+unmodified as a dynamically linked library dependency.
