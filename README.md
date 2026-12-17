@@ -62,6 +62,7 @@ bundletool get-size total --apks=/tmp/codeforge.apks
 
 ## Known Limitations & Design Notes
 - **Android 10+ W^X Enforcement:** Apps targeting API 29+ cannot execute binaries written to `filesDir`/`cacheDir`. Tier 1 binaries must be shipped as `lib<name>_exec.so` inside `jniLibs/` and TinyCC runs C code in memory (`-run`).
+- **Dynamic Feature Native Libs Fallback (Verified via `bundletool --local-testing` on Android 15 `CPH2467`):** `PackageBundleTask` requires all dynamic modules containing `.so` libraries to match all ABIs of `base`, and `bundletool --local-testing` did not mount split native libraries under `applicationInfo.nativeLibraryDir` (`files/splitcompat/` empty; `Module installed (binary missing)`). Per the fallback design, the four compact Tier 1 interpreters (MicroPython `594 KB`, QuickJS `986 KB`, TinyCC `474 KB`, Lua 5.4 `265 KB` on `arm64-v8a`) are bundled directly in `base`, yielding an R8-minified base APK delivery size of `6,043,030` bytes min (~5.76 MiB) / `7,348,814` bytes max (~7.01 MiB) — well under the 15 MB limit.
 - **SAF Staging:** Storage Access Framework URIs are not POSIX file paths, so Tier 1 execution and JGit stage SAF trees into app-private storage and present a diff prompt before syncing generated files back.
 
 ## Screenshots

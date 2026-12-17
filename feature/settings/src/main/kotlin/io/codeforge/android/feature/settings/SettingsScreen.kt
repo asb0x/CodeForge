@@ -219,13 +219,24 @@ fun SettingsScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
-                            if (st.isModuleInstalled) {
-                                OutlinedButton(onClick = { onUninstallRuntime(st.kind) }) {
-                                    Text("Remove")
+                            when {
+                                st.isBundledInBase -> {
+                                    Text(
+                                        text = "Bundled",
+                                        color = colors.success,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = CodeForgeSpacing.sm),
+                                    )
                                 }
-                            } else {
-                                Button(onClick = { onInstallRuntime(st.kind) }) {
-                                    Text("Install")
+                                st.isModuleInstalled -> {
+                                    OutlinedButton(onClick = { onUninstallRuntime(st.kind) }) {
+                                        Text("Remove")
+                                    }
+                                }
+                                else -> {
+                                    Button(onClick = { onInstallRuntime(st.kind) }) {
+                                        Text("Install")
+                                    }
                                 }
                             }
                         }

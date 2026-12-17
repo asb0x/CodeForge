@@ -3,12 +3,15 @@ package io.codeforge.android.core.editor
 import android.annotation.SuppressLint
 import android.graphics.Typeface
 import android.text.InputType
+import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,11 +64,13 @@ fun CodeEditorHost(
     }
 
     var editorInstance by remember { mutableStateOf<CodeEditor?>(null) }
+    var appliedFontSizeSp by remember { mutableFloatStateOf(fontSizeSp) }
+    var appliedTabWidth by remember { mutableIntStateOf(tabWidth) }
 
     LaunchedEffect(colors) {
         CodeForgeEditorColorSchemeFactory.syncTextMateTheme(colors)
         editorInstance?.let { editor ->
-            CodeForgeEditorColorSchemeFactory.applyColors(editor.colorScheme, colors)
+            editor.colorScheme = CodeForgeEditorColorSchemeFactory.buildScheme(colors)
             editor.invalidate()
         }
     }
@@ -90,10 +95,17 @@ fun CodeEditorHost(
                 isLigatureEnabled = ligaturesEnabled
                 setWordwrap(wordWrapEnabled)
                 setPinLineNumber(true)
+                val gutterMarginPx = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    8f,
+                    ctx.resources.displayMetrics,
+                )
+                setDividerMargin(gutterMarginPx, gutterMarginPx)
                 isHighlightCurrentLine = true
                 isHighlightCurrentBlock = true
                 isHighlightBracketPair = true
                 isCursorAnimationEnabled = false
+                isHardwareAcceleratedDrawAllowed = false
                 setInterceptParentHorizontalScrollIfNeeded(true)
                 inputType = InputType.TYPE_CLASS_TEXT or
                     InputType.TYPE_TEXT_FLAG_MULTI_LINE or
@@ -111,10 +123,11 @@ fun CodeEditorHost(
                     boldMatchingDelimiters = true
                     isScalable = true
                 }
-                setScaleTextSizes(10f, 24f)
+                val minPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, ctx.resources.displayMetrics)
+                val maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 24f, ctx.resources.displayMetrics)
+                setScaleTextSizes(minPx, maxPx)
                 getComponent(Magnifier::class.java).isEnabled = true
 
-                CodeForgeEditorColorSchemeFactory.syncTextMateTheme(colors)
                 colorScheme = CodeForgeEditorColorSchemeFactory.buildScheme(colors)
 
                 subscribeEvent(ContentChangeEvent::class.java) { _, _ ->
@@ -180,8 +193,14 @@ fun CodeEditorHost(
             }
         },
         update = { editor ->
-            editor.setTextSize(fontSizeSp)
-            editor.setTabWidth(tabWidth)
+            if (appliedFontSizeSp != fontSizeSp) {
+                appliedFontSizeSp = fontSizeSp
+                editor.setTextSize(fontSizeSp)
+            }
+            if (appliedTabWidth != tabWidth) {
+                appliedTabWidth = tabWidth
+                editor.setTabWidth(tabWidth)
+            }
             if (editor.isLigatureEnabled != ligaturesEnabled) {
                 editor.isLigatureEnabled = ligaturesEnabled
             }

@@ -19,6 +19,7 @@ data class RuntimeModuleStatus(
     val isModuleInstalled: Boolean,
     val binaryFile: File?,
     val isExecutablePresent: Boolean,
+    val isBundledInBase: Boolean = false,
 )
 
 sealed interface DynamicInstallEvent {
@@ -56,13 +57,17 @@ class DynamicRuntimeManager @Inject constructor(
 
     fun statusForAll(): List<RuntimeModuleStatus> {
         val installedModules = runCatching { splitInstallManager.installedModules }.getOrDefault(emptySet())
+        val baseNativeDir = File(context.applicationInfo.nativeLibraryDir)
         return RuntimeKind.entries.map { kind ->
             val bin = resolveExecutable(kind)
+            val baseFile = File(baseNativeDir, kind.binaryName)
+            val inBase = baseFile.exists() && baseFile.canExecute()
             RuntimeModuleStatus(
                 kind = kind,
                 isModuleInstalled = kind.moduleName in installedModules || bin != null,
                 binaryFile = bin,
                 isExecutablePresent = bin != null,
+                isBundledInBase = inBase,
             )
         }
     }

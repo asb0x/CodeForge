@@ -65,11 +65,24 @@ class RuntimeTests {
     @Test
     fun `c runner uses tinycc in-memory -run flag`() {
         val args = NativeExecRunner.buildCommandArgs(
-            "/data/app/lib/arm64/libtcc_exec.so",
-            RuntimeKind.C,
-            File("/tmp/hello.c"),
+            executablePath = "/data/app/lib/arm64/libtcc_exec.so",
+            kind = RuntimeKind.C,
+            targetFile = File("/tmp/hello.c"),
+            tccIncludeDir = File("/tmp/inc"),
+            tccLibDir = File("/tmp/lib"),
         )
-        assertEquals(listOf("/data/app/lib/arm64/libtcc_exec.so", "-run", "/tmp/hello.c"), args)
+        assertEquals(
+            listOf(
+                "/data/app/lib/arm64/libtcc_exec.so",
+                "-nostdinc",
+                "-I/tmp/inc",
+                "-B/tmp/lib",
+                "-L/tmp/lib",
+                "-run",
+                "/tmp/hello.c",
+            ),
+            args,
+        )
     }
 
     @Test

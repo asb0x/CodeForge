@@ -110,26 +110,52 @@ build_for_abi() {
   cat > "$tcc_build/config.h" <<EOF
 #define TCC_VERSION "0.9.28rc"
 #define CONFIG_TCCDIR "/data/local/tmp"
+#define CONFIG_TCC_PREDEFS 1
 #define GCC_MAJOR 0
 #define GCC_MINOR 0
 #define ONE_SOURCE 1
 EOF
   cc -DC2STR "$tcc_dir/conftest.c" -o "$tcc_build/c2str.exe"
   "$tcc_build/c2str.exe" "$tcc_dir/include/tccdefs.h" "$tcc_build/tccdefs_.h"
-  "$cc" $cflags -DTCC_TARGET_${tcc_arch^^} -DONE_SOURCE=1 -DCONFIG_TCC_STATIC \
+  "$cc" $cflags -DTCC_TARGET_${tcc_arch^^} -DCONFIG_TCC_PREDEFS=1 -DONE_SOURCE=1 -DCONFIG_TCC_STATIC \
     -I"$tcc_build" -I"$tcc_dir" \
     "$tcc_dir/tcc.c" $ldflags -lm -ldl -o "$OUT_BASE/$abi/libtcc_exec.so"
   "$strip" "$OUT_BASE/$abi/libtcc_exec.so"
 
-  # MicroPython (minimal unix port)
+  # Build TinyCC target runtime support (runmain.o, libtcc1.a) + empty libc.so ld script
+  cc -O2 -DTCC_TARGET_${tcc_arch^^} -DCONFIG_TCC_PREDEFS=1 -DONE_SOURCE=1 -DCONFIG_TCC_STATIC \
+    -I"$tcc_build" -I"$tcc_dir" \
+    "$tcc_dir/tcc.c" -lm -ldl -o "$tcc_build/host-tcc"
+  local tcc_lib_out="$ROOT_DIR/core/runtime/src/main/assets/tcc_lib/$abi"
+  local tcc_inc_out="$ROOT_DIR/core/runtime/src/main/assets/tcc_include"
+  rm -rf "$tcc_lib_out" && mkdir -p "$tcc_lib_out" "$tcc_build/libobj"
+  cp -f "$tcc_dir/include/stdatomic.h" "$tcc_inc_out/stdatomic.h"
+  local tcc_flags=(-B"$tcc_dir" -I"$tcc_inc_out" -I"$tcc_dir/include" -I"$tcc_build")
+  "$tcc_build/host-tcc" "${tcc_flags[@]}" -c "$tcc_dir/lib/runmain.c" -o "$tcc_lib_out/runmain.o"
+  local tcc_lib_srcs=(stdatomic.c atomic.S builtin.c alloca.S alloca-bt.S dsohandle.c)
+  if [[ "$tcc_arch" == "arm64" ]]; then
+    tcc_lib_srcs+=(lib-arm64.c armflush.c)
+  else
+    tcc_lib_srcs+=(libtcc1.c va_list.c)
+  fi
+  local tcc_objs=()
+  for src in "${tcc_lib_srcs[@]}"; do
+    local obj="$tcc_build/libobj/${src%.*}.o"
+    "$tcc_build/host-tcc" "${tcc_flags[@]}" -c "$tcc_dir/lib/$src" -o "$obj"
+    tcc_objs+=("$obj")
+  done
+  "$tcc_build/host-tcc" -ar rcs "$tcc_lib_out/libtcc1.a" "${tcc_objs[@]}"
+  printf '/* GNU ld script — symbols resolved via RTLD_DEFAULT */\n' > "$tcc_lib_out/libc.so"
+
+  # MicroPython (standard unix port with FPU/f-string/json/re/math, without libffi/ssl)
   local mpy_dir="$BUILD_WORK/src/micropython-1.24.1"
+  rm -rf "$BUILD_WORK/mpy-$abi"
   make -C "$mpy_dir/mpy-cross" CFLAGS_EXTRA="-Wno-error" -j"$(nproc)" >/dev/null
-  make -C "$mpy_dir/ports/unix" VARIANT=minimal clean >/dev/null 2>&1 || true
-  make -C "$mpy_dir/ports/unix" VARIANT=minimal -j"$(nproc)" \
+  make -C "$mpy_dir/ports/unix" VARIANT=standard -j"$(nproc)" \
     CC="$cc" LD="$cc" STRIP="$strip" \
-    CFLAGS_EXTRA="$cflags -DMICROPY_GCREGS_SETJMP=1 -Wno-error" \
+    CFLAGS_EXTRA="$cflags -DMICROPY_GCREGS_SETJMP=1 -DMICROPY_PY_FSTRINGS=1 -Wno-error" \
     LDFLAGS_EXTRA="$ldflags -lm -ldl" \
-    MICROPY_PY_FFI=0 MICROPY_PY_BTREE=0 MICROPY_PY_TERMIOS=0 MICROPY_USE_READLINE=0 \
+    MICROPY_PY_FFI=0 MICROPY_PY_BTREE=0 MICROPY_PY_SSL=0 MICROPY_PY_TERMIOS=0 MICROPY_USE_READLINE=0 MICROPY_PY_THREAD=0 \
     BUILD="$BUILD_WORK/mpy-$abi" >/dev/null
   cp "$BUILD_WORK/mpy-$abi/micropython" "$OUT_BASE/$abi/libpython_exec.so"
   "$strip" "$OUT_BASE/$abi/libpython_exec.so"

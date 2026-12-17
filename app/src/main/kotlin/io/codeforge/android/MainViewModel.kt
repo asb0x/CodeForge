@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.codeforge.android.core.common.AppResult
+import io.codeforge.android.core.common.CodeForgeDispatchers
 import io.codeforge.android.core.designsystem.CodeForgeThemeId
 import io.codeforge.android.core.designsystem.colorsForTheme
 import io.codeforge.android.core.editor.BuiltInLanguageServerProvider
@@ -58,6 +59,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -86,8 +88,9 @@ data class MainUiState(
     // Palette & Settings
     val showCommandPalette: Boolean = false,
     val palettePrefix: String = "",
+    val isBootstrapping: Boolean = true,
     val showSettings: Boolean = false,
-    val showOnboarding: Boolean = true,
+    val showOnboarding: Boolean = false,
     // Bottom sheet & Execution
     val sheetDetent: SheetDetent = SheetDetent.COLLAPSED,
     val terminalTab: TerminalTab = TerminalTab.TERMINAL,
@@ -117,6 +120,7 @@ data class MainUiState(
 @HiltViewModel
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val dispatchers: CodeForgeDispatchers,
     private val settingsRepository: SettingsRepository,
     private val fileRepository: ProjectFileRepository,
     private val draftStorage: DraftStorage,
@@ -153,13 +157,14 @@ class MainViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            settingsFlow.collect { s ->
+            settingsRepository.settings.collect { s ->
                 val theme = CodeForgeThemeId.fromKey(s.themeKey)
                 val colors = colorsForTheme(theme)
                 ansiParser = AnsiStreamParser(defaultForeground = colors.onSurface)
                 _uiState.update {
                     it.copy(
                         settings = s,
+                        isBootstrapping = false,
                         showOnboarding = !s.onboardingCompleted && it.projectRoot == null,
                     )
                 }
@@ -171,8 +176,8 @@ class MainViewModel @Inject constructor(
 
     private fun restoreLastProjectIfAvailable() {
         viewModelScope.launch {
-            delay(50)
-            val uri = settingsFlow.value.lastProjectUri ?: return@launch
+            val firstSettings = settingsRepository.settings.first()
+            val uri = firstSettings.lastProjectUri ?: return@launch
             when (val res = fileRepository.resolveExistingProject(uri)) {
                 is AppResult.Success -> onProjectOpened(res.value)
                 is AppResult.Error -> Unit
@@ -181,11 +186,15 @@ class MainViewModel @Inject constructor(
     }
 
     fun refreshEnvironmentStatuses() {
-        _uiState.update {
-            it.copy(
-                runtimeStatuses = runtimeManager.statusForAll(),
-                termuxStatus = termuxRunner.checkStatus(),
-            )
+        viewModelScope.launch(dispatchers.io) {
+            val runtimes = runtimeManager.statusForAll()
+            val termux = termuxRunner.checkStatus()
+            _uiState.update {
+                it.copy(
+                    runtimeStatuses = runtimes,
+                    termuxStatus = termux,
+                )
+            }
         }
     }
 

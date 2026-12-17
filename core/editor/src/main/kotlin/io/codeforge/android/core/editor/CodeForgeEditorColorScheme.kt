@@ -3,6 +3,7 @@ package io.codeforge.android.core.editor
 import androidx.compose.ui.graphics.toArgb
 import io.codeforge.android.core.designsystem.CodeForgeColors
 import io.codeforge.android.core.designsystem.TextMateThemeGenerator
+import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -14,7 +15,12 @@ import org.eclipse.tm4e.core.registry.IThemeSource
  */
 object CodeForgeEditorColorSchemeFactory {
     fun buildScheme(colors: CodeForgeColors): EditorColorScheme {
-        val scheme = object : EditorColorScheme(true) {}
+        syncTextMateTheme(colors)
+        val scheme = runCatching {
+            TextMateColorScheme.create(ThemeRegistry.getInstance())
+        }.getOrElse {
+            object : EditorColorScheme(true) {}
+        }
         applyColors(scheme, colors)
         return scheme
     }

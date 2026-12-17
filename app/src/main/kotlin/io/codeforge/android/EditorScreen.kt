@@ -3,11 +3,13 @@ package io.codeforge.android
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -93,6 +95,9 @@ fun CodeForgeRoot(
                     onUninstallRuntime = viewModel::uninstallDynamicRuntime,
                     onSaveGitIdentity = viewModel::saveGitIdentity,
                 )
+            }
+            state.isBootstrapping -> {
+                Box(modifier = Modifier.fillMaxSize().background(CodeForgeTheme.colors.background))
             }
             state.showOnboarding -> {
                 OnboardingScreen(
@@ -234,11 +239,12 @@ private fun EditorWorkspaceScreen(
             containerColor = colors.background,
             snackbarHost = { SnackbarHost(snackbarHostState) },
         ) { innerPadding ->
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
+                val rootMaxHeight = maxHeight
                 Column(modifier = Modifier.fillMaxSize()) {
                     TopContextBar(
                         projectName = state.projectRoot?.name ?: "CodeForge",
@@ -310,17 +316,6 @@ private fun EditorWorkspaceScreen(
                                 )
                             }
                         }
-
-                        val activeLang = state.activeTab?.language
-                        val isRunnable = activeLang != null && activeLang in runnableLanguages
-                        FloatingRunPill(
-                            visible = isRunnable,
-                            phase = state.runPhase,
-                            elapsedMs = state.runElapsedMs,
-                            isHtmlPreview = activeLang == CodeLanguage.HTML,
-                            onClick = viewModel::runOrStopActiveFile,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
                     }
 
                     SmartSymbolRail(
@@ -356,6 +351,25 @@ private fun EditorWorkspaceScreen(
                     onJumpToProblem = viewModel::jumpToProblem,
                     onSyncStagedChanges = viewModel::syncStagedChangesToSaf,
                     onDiscardStagedChanges = viewModel::discardStagedChanges,
+                )
+
+                val activeLang = state.activeTab?.language
+                val isRunnable = activeLang != null && activeLang in runnableLanguages
+                val pillBottomOffset = if (state.sheetDetent == SheetDetent.PEEK) {
+                    rootMaxHeight * 0.38f
+                } else {
+                    CodeForgeSpacing.symbolRailHeight
+                }
+                FloatingRunPill(
+                    visible = isRunnable && state.sheetDetent != SheetDetent.EXPANDED,
+                    phase = state.runPhase,
+                    elapsedMs = state.runElapsedMs,
+                    isHtmlPreview = activeLang == CodeLanguage.HTML,
+                    onClick = viewModel::runOrStopActiveFile,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .imePadding()
+                        .padding(bottom = pillBottomOffset),
                 )
 
                 // Command Palette overlay

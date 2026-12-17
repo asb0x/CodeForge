@@ -1,6 +1,7 @@
 package io.codeforge.android.core.runtime
 
 import android.content.Context
+import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.codeforge.android.core.common.AppResult
 import io.codeforge.android.core.common.CodeForgeDispatchers
@@ -86,7 +87,14 @@ class NativeExecRunner @Inject constructor(
             return@channelFlow
         }
 
-        val args = buildCommandArgs(executable.absolutePath, kind, targetFile)
+        val tccEnv = if (kind == RuntimeKind.C) ensureTccSupportExtracted() else null
+        val args = buildCommandArgs(
+            executablePath = executable.absolutePath,
+            kind = kind,
+            targetFile = targetFile,
+            tccIncludeDir = tccEnv?.first,
+            tccLibDir = tccEnv?.second,
+        )
         val processBuilder = ProcessBuilder(args).apply {
             directory(stagingDir)
             redirectErrorStream(false)
@@ -197,17 +205,58 @@ class NativeExecRunner @Inject constructor(
         }
     }
 
+    private fun ensureTccSupportExtracted(): Pair<File, File> {
+        val incDir = File(context.filesDir, "tcc_include_v2").apply { mkdirs() }
+        val incSentinel = File(incDir, "stdatomic.h")
+        if (!incSentinel.exists()) {
+            for (name in context.assets.list("tcc_include").orEmpty()) {
+                context.assets.open("tcc_include/$name").use { input ->
+                    File(incDir, name).outputStream().use { out -> input.copyTo(out) }
+                }
+            }
+        }
+
+        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "x86_64" } ?: "arm64-v8a"
+        val libDir = File(context.filesDir, "tcc_lib_v2/$abi").apply { mkdirs() }
+        val libSentinel = File(libDir, "libc.so")
+        if (!libSentinel.exists()) {
+            for (name in context.assets.list("tcc_lib/$abi").orEmpty()) {
+                context.assets.open("tcc_lib/$abi/$name").use { input ->
+                    File(libDir, name).outputStream().use { out -> input.copyTo(out) }
+                }
+            }
+        }
+        return incDir to libDir
+    }
+
     companion object {
         const val MAX_OUTPUT_BYTES = 5L * 1024L * 1024L
 
-        fun buildCommandArgs(executablePath: String, kind: RuntimeKind, targetFile: File): List<String> =
-            when (kind) {
-                RuntimeKind.C -> listOf(executablePath, "-run", targetFile.absolutePath)
-                RuntimeKind.PYTHON,
-                RuntimeKind.JAVASCRIPT,
-                RuntimeKind.LUA,
-                -> listOf(executablePath, targetFile.absolutePath)
+        fun buildCommandArgs(
+            executablePath: String,
+            kind: RuntimeKind,
+            targetFile: File,
+            tccIncludeDir: File? = null,
+            tccLibDir: File? = null,
+        ): List<String> = when (kind) {
+            RuntimeKind.C -> buildList {
+                add(executablePath)
+                if (tccIncludeDir != null) {
+                    add("-nostdinc")
+                    add("-I${tccIncludeDir.absolutePath}")
+                }
+                if (tccLibDir != null) {
+                    add("-B${tccLibDir.absolutePath}")
+                    add("-L${tccLibDir.absolutePath}")
+                }
+                add("-run")
+                add(targetFile.absolutePath)
             }
+            RuntimeKind.PYTHON,
+            RuntimeKind.JAVASCRIPT,
+            RuntimeKind.LUA,
+            -> listOf(executablePath, targetFile.absolutePath)
+        }
 
         suspend fun terminateProcessGracefully(process: Process) {
             process.destroy()

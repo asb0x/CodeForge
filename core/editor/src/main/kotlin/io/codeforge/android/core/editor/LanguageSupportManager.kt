@@ -1,6 +1,7 @@
 package io.codeforge.android.core.editor
 
 import android.content.Context
+import android.util.Log
 import com.itsaky.androidide.treesitter.c.TSLanguageC
 import com.itsaky.androidide.treesitter.cpp.TSLanguageCpp
 import com.itsaky.androidide.treesitter.json.TSLanguageJson
@@ -104,6 +105,8 @@ class LanguageSupportManager @Inject constructor(
                 TextStyle.makeStyle(EditorColorScheme.ANNOTATION).applyTo("type")
                 TextStyle.makeStyle(EditorColorScheme.OPERATOR).applyTo("operator")
             }
+        }.onFailure { err ->
+            Log.w("LanguageSupport", "Tree-sitter init failed for $language; falling back to TextMate", err)
         }.getOrNull()
     }
 
