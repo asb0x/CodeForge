@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -32,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -76,6 +78,77 @@ fun AiSettingsScreen(
     var modelDraft by remember(active?.id) { mutableStateOf(active?.defaultModelId.orEmpty()) }
     var apiKeyDraft by remember(active?.id) { mutableStateOf("") }
     var providerMenuOpen by remember { mutableStateOf(false) }
+    var showAddProviderDialog by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var newEndpoint by remember { mutableStateOf("http://127.0.0.1:1234/v1") }
+    var newModel by remember { mutableStateOf("local-model") }
+    var newType by remember { mutableStateOf(AiProviderType.OPENAI_COMPATIBLE) }
+    var newMode by remember { mutableStateOf(AiProviderMode.LOCAL_NETWORK) }
+
+    if (showAddProviderDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddProviderDialog = false },
+            title = { Text("Add Custom Provider") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text("Display Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newEndpoint,
+                        onValueChange = { newEndpoint = it },
+                        label = { Text("Endpoint URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newModel,
+                        onValueChange = { newModel = it },
+                        label = { Text("Default Model ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            AiProviderType.OPENAI_COMPATIBLE to "OpenAI-Compat",
+                            AiProviderType.OLLAMA to "Ollama",
+                            AiProviderType.ANTHROPIC to "Anthropic",
+                            AiProviderType.GEMINI to "Gemini",
+                        ).forEach { (type, label) ->
+                            AssistChip(
+                                onClick = { newType = type },
+                                label = { Text(if (newType == type) "✓ $label" else label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(AiProviderMode.LOCAL_NETWORK to "Local", AiProviderMode.CLOUD to "Cloud").forEach { (mode, label) ->
+                            AssistChip(
+                                onClick = { newMode = mode },
+                                label = { Text(if (newMode == mode) "✓ $label" else label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.addCustomProvider(newName, newType, newMode, newEndpoint, newModel)
+                        newName = ""
+                        showAddProviderDialog = false
+                    },
+                ) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddProviderDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
 
     val projectKey = projectRoot?.rootUriString ?: "global"
     val existingRules = state.settings.projectPrivacyRules[projectKey] ?: ProjectPrivacyRules()
@@ -131,6 +204,17 @@ fun AiSettingsScreen(
                                     viewModel.selectProvider(p.id)
                                 },
                             )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showAddProviderDialog = true }) {
+                        Text("+ Add Custom Provider")
+                    }
+                    if (active != null && active.id.startsWith("custom_")) {
+                        OutlinedButton(onClick = { viewModel.deleteProvider(active.id) }) {
+                            Text("Delete Provider")
                         }
                     }
                 }

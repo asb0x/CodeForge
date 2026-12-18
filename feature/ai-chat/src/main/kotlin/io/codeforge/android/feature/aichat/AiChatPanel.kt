@@ -28,7 +28,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
@@ -39,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -53,8 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,6 +114,7 @@ fun AiChatPanel(
     onStopAgent: () -> Unit = {},
     onApproveAgentPatch: (Boolean) -> Unit = {},
     onApproveAgentCommand: (Boolean) -> Unit = {},
+    onOpenAiReview: () -> Unit = {},
 ) {
     val colors = CodeForgeTheme.colors
     var promptText by remember { mutableStateOf("") }
@@ -253,6 +259,9 @@ fun AiChatPanel(
             IconButton(onClick = onNewChat, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "New AI chat", tint = colors.onSurface)
             }
+            IconButton(onClick = onOpenAiReview, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Default.RateReview, contentDescription = "Code review & tests", tint = colors.onSurface)
+            }
             IconButton(onClick = onOpenAiSettings, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Default.Settings, contentDescription = "AI Settings", tint = colors.onSurface)
             }
@@ -342,6 +351,13 @@ fun AiChatPanel(
         }
 
         HorizontalDivider(color = colors.outline)
+        if (isStreaming) {
+            LinearProgressIndicator(
+                color = colors.primary,
+                trackColor = colors.surfaceDim,
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+            )
+        }
 
         // Messages list
         LazyColumn(
@@ -355,12 +371,43 @@ fun AiChatPanel(
             item { Spacer(Modifier.height(4.dp)) }
             if (messages.isEmpty()) {
                 item {
-                    Text(
-                        text = "Ask about the active file, selection, or project architecture. Code edits always preview as diffs before applying.",
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(CodeForgeSpacing.sm),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.surfaceDim, RoundedCornerShape(8.dp))
+                            .border(1.dp, colors.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .padding(CodeForgeSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "CodeForge AI Engineering Workspace",
+                            color = colors.primary,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "Ask about the active file, selection, or project architecture. Code edits always preview as diffs before applying.",
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "Give me an architecture overview",
+                                "Explain how this file works",
+                                "Find potential bugs or edge cases",
+                            ).forEach { starter ->
+                                OutlinedButton(
+                                    onClick = { onSendMessage(starter) },
+                                    modifier = Modifier.height(30.dp),
+                                ) {
+                                    Text(starter, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             items(messages, key = { it.id }) { msg ->
@@ -456,6 +503,7 @@ private fun ChatMessageBubble(
     onUndoPatch: (UndoSnapshot) -> Unit,
 ) {
     val colors = CodeForgeTheme.colors
+    val clipboard = LocalClipboardManager.current
     val isUser = message.role == AiRole.USER
     val bg = if (isUser) colors.primary.copy(alpha = 0.14f) else colors.surfaceDim
 
@@ -477,13 +525,28 @@ private fun ChatMessageBubble(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
             )
-            if (message.includedFiles.isNotEmpty()) {
-                Text(
-                    text = "${message.includedFiles.size} file(s) included",
-                    color = colors.primary,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.clickable(onClick = onInspectFiles),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (message.includedFiles.isNotEmpty()) {
+                    Text(
+                        text = "${message.includedFiles.size} file(s) included",
+                        color = colors.primary,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.clickable(onClick = onInspectFiles),
+                    )
+                }
+                if (!isUser && message.content.isNotBlank() && !message.isStreaming) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "Copy response",
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clickable { clipboard.setText(AnnotatedString(message.content)) },
+                    )
+                }
             }
         }
 

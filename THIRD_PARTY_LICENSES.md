@@ -9,10 +9,11 @@ CodeForge is licensed under the **Apache License, Version 2.0**.
 ## Permissive & Compatible Libraries
 | Dependency | Version | License |
 |---|---|---|
-| AndroidX Core, Activity, Lifecycle, Navigation, DataStore, DocumentFile, SplashScreen, ProfileInstaller, Benchmark | Pinned in `gradle/libs.versions.toml` | Apache-2.0 |
+| AndroidX Core, Activity, Lifecycle, Navigation, DataStore, DocumentFile, Room, SplashScreen, ProfileInstaller, Benchmark | Pinned in `gradle/libs.versions.toml` | Apache-2.0 |
 | Jetpack Compose BOM | `2026.06.01` | Apache-2.0 |
 | Dagger / Hilt | `2.61` | Apache-2.0 |
 | Kotlin & Kotlinx Coroutines / Serialization | `2.4.21` / `1.11.0` / `1.13.0` | Apache-2.0 |
+| OkHttp / OkHttp SSE / MockWebServer | `4.12.0` | Apache-2.0 |
 | Ktor Server CIO | `3.6.2` | Apache-2.0 |
 | Google Tink Android | `1.24.0` | Apache-2.0 |
 | Google Play Feature Delivery KTX | `2.1.0` | Play Core Software Development Kit Terms / Apache-2.0 |

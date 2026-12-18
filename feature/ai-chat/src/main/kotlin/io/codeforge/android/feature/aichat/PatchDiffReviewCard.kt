@@ -58,6 +58,8 @@ fun PatchDiffReviewCard(
 ) {
     val colors = CodeForgeTheme.colors
     val acceptedCount = proposal.hunks.count { it.accepted }
+    val addedLines = proposal.hunks.sumOf { h -> h.lines.count { it.type == DiffLineType.ADD } }
+    val removedLines = proposal.hunks.sumOf { h -> h.lines.count { it.type == DiffLineType.REMOVE } }
 
     Surface(
         modifier = modifier
@@ -80,6 +82,22 @@ fun PatchDiffReviewCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(CodeForgeSpacing.xs))
+                Text(
+                    text = "+$addedLines",
+                    color = colors.success,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "-$removedLines",
+                    color = colors.error,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.width(CodeForgeSpacing.xs))
                 val statusColor = when (proposal.status) {

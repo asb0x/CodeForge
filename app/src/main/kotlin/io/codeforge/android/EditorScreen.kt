@@ -441,6 +441,7 @@ private fun EditorWorkspaceScreen(
                                     onStopAgent = aiViewModel::stopAgent,
                                     onApproveAgentPatch = aiViewModel::resolveAgentPatchApproval,
                                     onApproveAgentCommand = aiViewModel::resolveAgentCommandApproval,
+                                    onOpenAiReview = { viewModel.setShowAiReview(true) },
                                     modifier = Modifier.width(360.dp).fillMaxHeight(),
                                 )
                             }
@@ -541,6 +542,7 @@ private fun EditorWorkspaceScreen(
                                         onStopAgent = aiViewModel::stopAgent,
                                         onApproveAgentPatch = aiViewModel::resolveAgentPatchApproval,
                                         onApproveAgentCommand = aiViewModel::resolveAgentCommandApproval,
+                                        onOpenAiReview = { viewModel.setShowAiReview(true) },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(rootMaxHeight * 0.52f),
