@@ -21,6 +21,7 @@ soraEditor = "0.24.6"
 treeSitter = "4.3.3"
 jgit = "7.8.1.202611041320-r"
 ktor = "3.6.2"
+okhttp = "4.12.0"
 tink = "1.24.0"
 playFeatureDelivery = "2.1.0"
 profileinstaller = "1.4.1"
@@ -94,6 +95,9 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-sse = { module = "com.squareup.okhttp3:okhttp-sse", version.ref = "okhttp" }
+okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 play-feature-delivery-ktx = { module = "com.google.android.play:feature-delivery-ktx", version.ref = "playFeatureDelivery" }
 leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 

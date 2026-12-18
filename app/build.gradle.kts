@@ -68,6 +68,7 @@ dependencies {
     implementation(project(":core:editor"))
     implementation(project(":core:runtime"))
     implementation(project(":core:git"))
+    implementation(project(":core:ai"))
     implementation(project(":feature:explorer"))
     implementation(project(":feature:terminal"))
     implementation(project(":feature:palette"))
