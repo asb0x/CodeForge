@@ -117,6 +117,7 @@ data class MainUiState(
     val statusBanner: String? = null,
     // AI Workspace
     val showAiPanel: Boolean = false,
+    val showAiReview: Boolean = false,
     val hasEditorSelection: Boolean = false,
 ) {
     val activeTab: EditorTabState?
@@ -1023,6 +1024,7 @@ class MainViewModel @Inject constructor(
     fun closePalette() = _uiState.update { it.copy(showCommandPalette = false) }
     fun setShowSettings(show: Boolean) = _uiState.update { it.copy(showSettings = show) }
     fun setShowAiPanel(show: Boolean) = _uiState.update { it.copy(showAiPanel = show) }
+    fun setShowAiReview(show: Boolean) = _uiState.update { it.copy(showAiReview = show) }
     fun toggleAiPanel() = _uiState.update { it.copy(showAiPanel = !it.showAiPanel) }
     fun toggleFindInFile() = _uiState.update { it.copy(showFindInFile = !it.showFindInFile) }
     fun dismissBanner() = _uiState.update { it.copy(statusBanner = null) }
@@ -1039,6 +1041,7 @@ class MainViewModel @Inject constructor(
         PaletteEntry.Command("ai_convert", "AI: Convert Language", "Convert selection to target language"),
         PaletteEntry.Command("ai_fix_error", "AI: Diagnose & Fix Last Error", "Analyze terminal trace and propose fix"),
         PaletteEntry.Command("ai_agent", "AI: Open Autonomous Agent", "Plan, edit with approval, and verify"),
+        PaletteEntry.Command("ai_review", "AI: Code Review & Generate Tests", "Security/bug review and unit test generator"),
         PaletteEntry.Command("run", "Run Active File", "Execute with native/Termux/preview", "▶"),
         PaletteEntry.Command("save", "Save File", "Write active buffer to disk", "Ctrl+S"),
         PaletteEntry.Command("terminal", "Toggle Terminal Sheet", "Open or collapse bottom sheet"),

@@ -51,6 +51,7 @@ import io.codeforge.android.core.aiactions.chat.EditorAiAction
 import io.codeforge.android.feature.aichat.AiChatPanel
 import io.codeforge.android.feature.aichat.AiPanelTab
 import io.codeforge.android.feature.aichat.AiWorkspaceViewModel
+import io.codeforge.android.feature.aireview.AiReviewScreen
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -114,6 +115,15 @@ fun CodeForgeRoot(
                     onInstallRuntime = viewModel::installDynamicRuntime,
                     onUninstallRuntime = viewModel::uninstallDynamicRuntime,
                     onSaveGitIdentity = viewModel::saveGitIdentity,
+                )
+            }
+            state.showAiReview -> {
+                AiReviewScreen(
+                    projectRoot = state.projectRoot,
+                    activeTab = state.activeTab,
+                    selectedText = viewModel.editorController.selectionInfo()?.selectedText,
+                    preferTermux = state.settings.preferTermuxRunner,
+                    onBack = { viewModel.setShowAiReview(false) },
                 )
             }
             state.isBootstrapping -> {
@@ -667,6 +677,7 @@ private fun EditorWorkspaceScreen(
                                     aiViewModel.selectPanelTab(AiPanelTab.AGENT)
                                     viewModel.setShowAiPanel(true)
                                 }
+                                "ai_review" -> viewModel.setShowAiReview(true)
                                 "run" -> viewModel.runOrStopActiveFile()
                                 "save" -> viewModel.saveActiveFile()
                                 "terminal" -> {
