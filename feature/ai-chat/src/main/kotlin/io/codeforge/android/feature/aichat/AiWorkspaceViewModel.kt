@@ -1,13 +1,19 @@
 package io.codeforge.android.feature.aichat
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.codeforge.android.core.ai.config.AiConfigRepository
 import io.codeforge.android.core.ai.config.AiWorkspaceSettings
 import io.codeforge.android.core.ai.model.AiProviderConfig
 import io.codeforge.android.core.ai.model.AiProviderMode
 import io.codeforge.android.core.ai.security.ProjectPrivacyRules
+import io.codeforge.android.core.aiactions.agent.AgentPhase
+import io.codeforge.android.core.aiactions.agent.AgentRunConfig
+import io.codeforge.android.core.aiactions.agent.AgentRunState
+import io.codeforge.android.core.aiactions.agent.AiAgentOrchestrator
 import io.codeforge.android.core.aiactions.chat.AiChatContextInput
 import io.codeforge.android.core.aiactions.chat.AiChatUseCase
 import io.codeforge.android.core.aiactions.chat.ChatHistoryStore
@@ -16,6 +22,7 @@ import io.codeforge.android.core.aiactions.chat.ChatSession
 import io.codeforge.android.core.aiactions.chat.ChatTurnUpdate
 import io.codeforge.android.core.aiactions.chat.ContextChipType
 import io.codeforge.android.core.aiactions.chat.EditorAiAction
+import io.codeforge.android.core.aiactions.debug.AiDebuggerUseCase
 import io.codeforge.android.core.aiactions.diff.FilePatchProposal
 import io.codeforge.android.core.aiactions.diff.PatchApplier
 import io.codeforge.android.core.aiactions.diff.PatchApplyResult
@@ -24,6 +31,7 @@ import io.codeforge.android.core.aiactions.diff.UndoSnapshot
 import io.codeforge.android.core.common.AppResult
 import io.codeforge.android.core.editor.EditorSelectionInfo
 import io.codeforge.android.core.editor.EditorTabState
+import io.codeforge.android.core.storage.ProjectNode
 import io.codeforge.android.core.storage.ProjectRoot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,8 +43,11 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
+enum class AiPanelTab { CHAT, AGENT }
+
 data class AiChatUiState(
     val workspaceSettings: AiWorkspaceSettings = AiWorkspaceSettings(),
+    val activePanelTab: AiPanelTab = AiPanelTab.CHAT,
     val activeSession: ChatSession? = null,
     val messages: List<ChatMessageItem> = emptyList(),
     val selectedContextChips: Set<ContextChipType> = setOf(ContextChipType.ACTIVE_FILE, ContextChipType.PROJECT_INDEX),
@@ -44,12 +55,16 @@ data class AiChatUiState(
     val pendingCloudConsentProvider: AiProviderConfig? = null,
     val lastUndoSnapshot: UndoSnapshot? = null,
     val stalePatchMessage: String? = null,
+    val agentMaxIterations: Int = 6,
 )
 
 @HiltViewModel
 class AiWorkspaceViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
     private val aiConfigRepository: AiConfigRepository,
     private val aiChatUseCase: AiChatUseCase,
+    private val aiDebuggerUseCase: AiDebuggerUseCase,
+    private val agentOrchestrator: AiAgentOrchestrator,
     private val chatHistoryStore: ChatHistoryStore,
     private val patchApplier: PatchApplier,
 ) : ViewModel() {
@@ -57,8 +72,11 @@ class AiWorkspaceViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AiChatUiState())
     val uiState: StateFlow<AiChatUiState> = _uiState.asStateFlow()
 
+    val agentState: StateFlow<AgentRunState> = agentOrchestrator.state
+
     private var activeProjectKey: String = ""
     private var streamJob: Job? = null
+    private var agentJob: Job? = null
     private var historyObserveJob: Job? = null
     private var pendingActionAfterConsent: (() -> Unit)? = null
 
@@ -113,6 +131,79 @@ class AiWorkspaceViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun selectPanelTab(tab: AiPanelTab) {
+        _uiState.update { it.copy(activePanelTab = tab) }
+    }
+
+    fun setAgentMaxIterations(maxIterations: Int) {
+        _uiState.update { it.copy(agentMaxIterations = maxIterations.coerceIn(1, 15)) }
+    }
+
+    fun diagnoseLastError(
+        rawTerminalOutput: String,
+        projectRoot: ProjectRoot?,
+        activeTab: EditorTabState?,
+        allProjectFiles: List<ProjectNode>,
+    ) {
+        val provider = _uiState.value.workspaceSettings.activeProvider ?: return
+        val runBlock = {
+            executeDebugTurn(rawTerminalOutput, provider, projectRoot, activeTab, allProjectFiles)
+        }
+        _uiState.update { it.copy(activePanelTab = AiPanelTab.CHAT) }
+        if (requiresCloudConsent(provider)) {
+            pendingActionAfterConsent = runBlock
+            _uiState.update { it.copy(pendingCloudConsentProvider = provider) }
+        } else {
+            runBlock()
+        }
+    }
+
+    fun startAgentGoal(
+        goal: String,
+        projectRoot: ProjectRoot?,
+        onPatchApplied: (uriString: String, newContent: String) -> Unit,
+    ) {
+        val provider = _uiState.value.workspaceSettings.activeProvider ?: return
+        val runBlock = {
+            agentJob?.cancel()
+            agentJob = viewModelScope.launch {
+                val ws = _uiState.value.workspaceSettings
+                val key = projectRoot?.rootUriString ?: "no_project"
+                val privacyRules = ws.projectPrivacyRules[key] ?: ProjectPrivacyRules()
+                agentOrchestrator.runGoal(
+                    goal = goal,
+                    providerConfig = provider,
+                    projectRoot = projectRoot,
+                    appFilesDir = appContext.filesDir,
+                    config = AgentRunConfig(maxIterations = _uiState.value.agentMaxIterations),
+                    privacyRules = privacyRules,
+                    redactSecrets = ws.secretRedactionEnabled,
+                    onPatchApplied = onPatchApplied,
+                )
+            }
+        }
+        _uiState.update { it.copy(activePanelTab = AiPanelTab.AGENT) }
+        if (requiresCloudConsent(provider)) {
+            pendingActionAfterConsent = { runBlock() }
+            _uiState.update { it.copy(pendingCloudConsentProvider = provider) }
+        } else {
+            runBlock()
+        }
+    }
+
+    fun stopAgent() {
+        agentJob?.cancel()
+        agentJob = null
+    }
+
+    fun resolveAgentPatchApproval(approved: Boolean) {
+        agentOrchestrator.resolvePatchApproval(approved)
+    }
+
+    fun resolveAgentCommandApproval(approved: Boolean) {
+        agentOrchestrator.resolveCommandApproval(approved)
     }
 
     fun selectProvider(providerId: String) {
@@ -317,6 +408,32 @@ class AiWorkspaceViewModel @Inject constructor(
                 modelId = provider.defaultModelId,
                 contextInput = input,
                 priorHistory = prior,
+            ).collect { update ->
+                handleTurnUpdate(update)
+            }
+        }
+    }
+
+    private fun executeDebugTurn(
+        rawTerminalOutput: String,
+        provider: AiProviderConfig,
+        projectRoot: ProjectRoot?,
+        activeTab: EditorTabState?,
+        allProjectFiles: List<ProjectNode>,
+    ) {
+        streamJob?.cancel()
+        streamJob = viewModelScope.launch {
+            val session = ensureSession(projectRoot)
+            val ws = _uiState.value.workspaceSettings
+            _uiState.update { it.copy(isStreaming = true, stalePatchMessage = null) }
+            aiDebuggerUseCase.diagnoseAndProposeFix(
+                session = session,
+                rawTerminalOutput = rawTerminalOutput,
+                projectRoot = projectRoot,
+                activeTab = activeTab,
+                allProjectFiles = allProjectFiles,
+                providerConfig = provider,
+                redactSecrets = ws.secretRedactionEnabled,
             ).collect { update ->
                 handleTurnUpdate(update)
             }

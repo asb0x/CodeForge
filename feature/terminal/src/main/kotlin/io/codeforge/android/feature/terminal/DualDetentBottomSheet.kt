@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -121,6 +122,7 @@ fun DualDetentBottomSheet(
     onSyncStagedChanges: () -> Unit,
     onDiscardStagedChanges: () -> Unit,
     modifier: Modifier = Modifier,
+    onFixWithAi: (() -> Unit)? = null,
 ) {
     if (detent == SheetDetent.COLLAPSED) return
 
@@ -273,6 +275,7 @@ fun DualDetentBottomSheet(
                         onToggleTermuxSession = onToggleTermuxSession,
                         onSendStdin = onSendStdin,
                         onJumpToProblem = onJumpToProblem,
+                        onFixWithAi = onFixWithAi,
                         modifier = Modifier.weight(1f),
                     )
                     TerminalTab.OUTPUT -> OutputTabContent(
@@ -286,6 +289,7 @@ fun DualDetentBottomSheet(
                     TerminalTab.PROBLEMS -> ProblemsTabContent(
                         problems = problems,
                         onJumpToProblem = onJumpToProblem,
+                        onFixWithAi = onFixWithAi,
                         modifier = Modifier.weight(1f),
                     )
                     TerminalTab.PREVIEW -> WebPreviewTabContent(
@@ -306,6 +310,7 @@ private fun TerminalTabContent(
     onToggleTermuxSession: (Boolean) -> Unit,
     onSendStdin: (String) -> Unit,
     onJumpToProblem: (ParsedProblemLocation) -> Unit,
+    onFixWithAi: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = CodeForgeTheme.colors
@@ -344,23 +349,46 @@ private fun TerminalTabContent(
                 )
             }
             Row(
-                modifier = Modifier.clickable {
-                    clipboard.setText(AnnotatedString(TermuxRunner.INSTALL_TOOLCHAIN_SNIPPET))
-                },
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CodeForgeSpacing.sm),
             ) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "Copy Termux toolchain install command",
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Copy pkg cmd",
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                )
+                if (onFixWithAi != null && lines.any { it.isStderr || it.problemLocation != null }) {
+                    Row(
+                        modifier = Modifier
+                            .background(colors.primary.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
+                            .clickable(onClick = onFixWithAi)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Diagnose and fix error with AI",
+                            tint = colors.primary,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Fix AI", color = colors.primary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(
+                    modifier = Modifier.clickable {
+                        clipboard.setText(AnnotatedString(TermuxRunner.INSTALL_TOOLCHAIN_SNIPPET))
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "Copy Termux toolchain install command",
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Copy pkg cmd",
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
         }
         HorizontalDivider(color = colors.outline)
@@ -463,6 +491,7 @@ private fun OutputTabContent(
     onSyncStagedChanges: () -> Unit,
     onDiscardStagedChanges: () -> Unit,
     modifier: Modifier = Modifier,
+    onFixWithAi: (() -> Unit)? = null,
 ) {
     val colors = CodeForgeTheme.colors
     Column(
@@ -535,6 +564,7 @@ private fun OutputTabContent(
 private fun ProblemsTabContent(
     problems: List<ParsedProblemLocation>,
     onJumpToProblem: (ParsedProblemLocation) -> Unit,
+    onFixWithAi: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = CodeForgeTheme.colors
@@ -551,11 +581,29 @@ private fun ProblemsTabContent(
         }
         return
     }
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(CodeForgeSpacing.sm),
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
+        if (onFixWithAi != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background)
+                    .padding(horizontal = CodeForgeSpacing.md, vertical = 6.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                OutlinedButton(onClick = onFixWithAi) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Diagnose & Fix with AI", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            HorizontalDivider(color = colors.outline)
+        }
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(CodeForgeSpacing.sm),
+        ) {
         items(problems) { problem ->
             Row(
                 modifier = Modifier
@@ -587,6 +635,7 @@ private fun ProblemsTabContent(
                     )
                 }
             }
+        }
         }
     }
 }

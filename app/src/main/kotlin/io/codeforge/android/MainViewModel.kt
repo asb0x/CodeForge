@@ -1037,6 +1037,8 @@ class MainViewModel @Inject constructor(
         PaletteEntry.Command("ai_refactor", "AI: Refactor Selection", "Propose diff patch for selection"),
         PaletteEntry.Command("ai_docs", "AI: Generate Docs", "Propose documentation comments"),
         PaletteEntry.Command("ai_convert", "AI: Convert Language", "Convert selection to target language"),
+        PaletteEntry.Command("ai_fix_error", "AI: Diagnose & Fix Last Error", "Analyze terminal trace and propose fix"),
+        PaletteEntry.Command("ai_agent", "AI: Open Autonomous Agent", "Plan, edit with approval, and verify"),
         PaletteEntry.Command("run", "Run Active File", "Execute with native/Termux/preview", "▶"),
         PaletteEntry.Command("save", "Save File", "Write active buffer to disk", "Ctrl+S"),
         PaletteEntry.Command("terminal", "Toggle Terminal Sheet", "Open or collapse bottom sheet"),

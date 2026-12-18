@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import io.codeforge.android.core.ai.model.AiProviderConfig
 import io.codeforge.android.core.ai.model.AiProviderMode
 import io.codeforge.android.core.ai.model.AiRole
+import io.codeforge.android.core.aiactions.agent.AgentRunState
 import io.codeforge.android.core.aiactions.chat.ChatMessageItem
 import io.codeforge.android.core.aiactions.chat.ContextChipType
 import io.codeforge.android.core.aiactions.chat.EditorAiAction
@@ -99,6 +100,15 @@ fun AiChatPanel(
     onUndoPatch: (UndoSnapshot) -> Unit,
     onTriggerQuickAction: (EditorAiAction) -> Unit,
     modifier: Modifier = Modifier,
+    activePanelTab: AiPanelTab = AiPanelTab.CHAT,
+    onSelectPanelTab: (AiPanelTab) -> Unit = {},
+    agentState: AgentRunState = AgentRunState(),
+    agentMaxIterations: Int = 6,
+    onAgentMaxIterationsChange: (Int) -> Unit = {},
+    onStartAgentGoal: (String) -> Unit = {},
+    onStopAgent: () -> Unit = {},
+    onApproveAgentPatch: (Boolean) -> Unit = {},
+    onApproveAgentCommand: (Boolean) -> Unit = {},
 ) {
     val colors = CodeForgeTheme.colors
     var promptText by remember { mutableStateOf("") }
@@ -249,6 +259,46 @@ fun AiChatPanel(
             IconButton(onClick = onClosePanel, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Default.Close, contentDescription = "Close AI panel", tint = colors.onSurface)
             }
+        }
+
+        // Chat / Agent mode switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.surfaceDim)
+                .padding(horizontal = CodeForgeSpacing.sm, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (tab in AiPanelTab.entries) {
+                val selected = tab == activePanelTab
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (selected) colors.primary.copy(alpha = 0.22f) else colors.surface,
+                    modifier = Modifier.clickable { onSelectPanelTab(tab) },
+                ) {
+                    Text(
+                        text = if (tab == AiPanelTab.CHAT) "Chat & Diff" else "Agent",
+                        color = if (selected) colors.primary else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+
+        if (activePanelTab == AiPanelTab.AGENT) {
+            AgentPanelContent(
+                agentState = agentState,
+                maxIterations = agentMaxIterations,
+                onMaxIterationsChange = onAgentMaxIterationsChange,
+                onStartGoal = onStartAgentGoal,
+                onStopAgent = onStopAgent,
+                onApprovePatch = onApproveAgentPatch,
+                onApproveCommand = onApproveAgentCommand,
+                modifier = Modifier.weight(1f),
+            )
+            return@Column
         }
 
         // Context chips + quick selection actions

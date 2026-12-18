@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.codeforge.android.core.aiactions.chat.EditorAiAction
 import io.codeforge.android.feature.aichat.AiChatPanel
+import io.codeforge.android.feature.aichat.AiPanelTab
 import io.codeforge.android.feature.aichat.AiWorkspaceViewModel
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -153,8 +154,26 @@ private fun EditorWorkspaceScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val aiViewModel: AiWorkspaceViewModel = hiltViewModel()
     val aiState by aiViewModel.uiState.collectAsState()
+    val agentState by aiViewModel.agentState.collectAsState()
     var pendingActionPrompt by remember { mutableStateOf<EditorAiAction?>(null) }
     var actionInstructionInput by remember { mutableStateOf("") }
+
+    val triggerDebugFix = {
+        val logText = state.terminalLines.joinToString("\n") { it.styled.text }
+            .ifBlank { state.runtimeProblems.joinToString("\n") { "${it.filePath}:${it.line}:${it.column}: ${it.message}" } }
+        if (logText.isNotBlank()) {
+            viewModel.setSheetDetent(SheetDetent.COLLAPSED)
+            viewModel.setShowAiPanel(true)
+            aiViewModel.diagnoseLastError(
+                rawTerminalOutput = logText,
+                projectRoot = state.projectRoot,
+                activeTab = state.activeTab,
+                allProjectFiles = state.allProjectFiles,
+            )
+        } else {
+            viewModel.showBanner("No runtime errors or terminal output to diagnose")
+        }
+    }
 
     LaunchedEffect(state.projectRoot) {
         aiViewModel.bindProject(state.projectRoot)
@@ -388,6 +407,19 @@ private fun EditorWorkspaceScreen(
                                             projectRoot = state.projectRoot,
                                         )
                                     },
+                                    activePanelTab = aiState.activePanelTab,
+                                    onSelectPanelTab = aiViewModel::selectPanelTab,
+                                    agentState = agentState,
+                                    agentMaxIterations = aiState.agentMaxIterations,
+                                    onAgentMaxIterationsChange = aiViewModel::setAgentMaxIterations,
+                                    onStartAgentGoal = { goal ->
+                                        aiViewModel.startAgentGoal(goal, state.projectRoot) { uri, content ->
+                                            viewModel.applyExternalContentUpdate(uri, content, "Agent updated file")
+                                        }
+                                    },
+                                    onStopAgent = aiViewModel::stopAgent,
+                                    onApproveAgentPatch = aiViewModel::resolveAgentPatchApproval,
+                                    onApproveAgentCommand = aiViewModel::resolveAgentCommandApproval,
                                     modifier = Modifier.width(360.dp).fillMaxHeight(),
                                 )
                             }
@@ -475,6 +507,19 @@ private fun EditorWorkspaceScreen(
                                                 projectRoot = state.projectRoot,
                                             )
                                         },
+                                        activePanelTab = aiState.activePanelTab,
+                                        onSelectPanelTab = aiViewModel::selectPanelTab,
+                                        agentState = agentState,
+                                        agentMaxIterations = aiState.agentMaxIterations,
+                                        onAgentMaxIterationsChange = aiViewModel::setAgentMaxIterations,
+                                        onStartAgentGoal = { goal ->
+                                            aiViewModel.startAgentGoal(goal, state.projectRoot) { uri, content ->
+                                                viewModel.applyExternalContentUpdate(uri, content, "Agent updated file")
+                                            }
+                                        },
+                                        onStopAgent = aiViewModel::stopAgent,
+                                        onApproveAgentPatch = aiViewModel::resolveAgentPatchApproval,
+                                        onApproveAgentCommand = aiViewModel::resolveAgentCommandApproval,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(rootMaxHeight * 0.52f),
@@ -554,6 +599,7 @@ private fun EditorWorkspaceScreen(
                     onJumpToProblem = viewModel::jumpToProblem,
                     onSyncStagedChanges = viewModel::syncStagedChangesToSaf,
                     onDiscardStagedChanges = viewModel::discardStagedChanges,
+                    onFixWithAi = triggerDebugFix,
                 )
 
                 val activeLang = state.activeTab?.language
@@ -615,6 +661,11 @@ private fun EditorWorkspaceScreen(
                                 "ai_convert" -> {
                                     actionInstructionInput = ""
                                     pendingActionPrompt = EditorAiAction.CONVERT_LANGUAGE
+                                }
+                                "ai_fix_error" -> triggerDebugFix()
+                                "ai_agent" -> {
+                                    aiViewModel.selectPanelTab(AiPanelTab.AGENT)
+                                    viewModel.setShowAiPanel(true)
                                 }
                                 "run" -> viewModel.runOrStopActiveFile()
                                 "save" -> viewModel.saveActiveFile()
