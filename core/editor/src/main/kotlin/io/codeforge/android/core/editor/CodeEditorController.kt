@@ -6,6 +6,14 @@ import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.SelectionMovement
 import java.lang.ref.WeakReference
 
+data class EditorSelectionInfo(
+    val selectedText: String,
+    val startLineOneBased: Int,
+    val startColumnOneBased: Int,
+    val endLineOneBased: Int,
+    val endColumnOneBased: Int,
+)
+
 /**
  * Imperative bridge between Compose state and the active sora-editor [CodeEditor] instance.
  * Survives recompositions and holds only a [WeakReference] to the underlying View.
@@ -64,6 +72,40 @@ class CodeEditorController {
     fun currentCursor(): Pair<Int, Int> {
         val cursor = editorRef?.get()?.cursor ?: return 0 to 0
         return cursor.leftLine to cursor.leftColumn
+    }
+
+    fun selectionInfo(): EditorSelectionInfo? {
+        val editor = editorRef?.get() ?: return null
+        val cursor = editor.cursor
+        if (!cursor.isSelected) return null
+        val left = cursor.left
+        val right = cursor.right
+        if (right <= left) return null
+        val text = editor.text.subSequence(left, right).toString()
+        if (text.isEmpty()) return null
+        return EditorSelectionInfo(
+            selectedText = text,
+            startLineOneBased = cursor.leftLine + 1,
+            startColumnOneBased = cursor.leftColumn + 1,
+            endLineOneBased = cursor.rightLine + 1,
+            endColumnOneBased = cursor.rightColumn + 1,
+        )
+    }
+
+    fun replaceDocumentText(uriString: String, newContent: String) {
+        val editor = editorRef?.get() ?: return
+        if (boundUriString != uriString) return
+        val line = editor.cursor.leftLine
+        val col = editor.cursor.leftColumn
+        suppressingContentCallbacks = true
+        try {
+            editor.setText(newContent)
+            val safeLine = line.coerceIn(0, (editor.text.lineCount - 1).coerceAtLeast(0))
+            val safeCol = col.coerceIn(0, editor.text.getColumnCount(safeLine))
+            editor.setSelection(safeLine, safeCol, false)
+        } finally {
+            suppressingContentCallbacks = false
+        }
     }
 
     fun insertRailKey(key: SymbolRailKey, tabWidth: Int) {

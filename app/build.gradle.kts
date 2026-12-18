@@ -70,10 +70,12 @@ dependencies {
     implementation(project(":core:git"))
     implementation(project(":core:ai"))
     implementation(project(":core:context"))
+    implementation(project(":core:ai-actions"))
     implementation(project(":feature:explorer"))
     implementation(project(":feature:terminal"))
     implementation(project(":feature:palette"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:ai-chat"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

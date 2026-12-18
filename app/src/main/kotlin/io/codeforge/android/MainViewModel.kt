@@ -7,8 +7,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.codeforge.android.core.ai.config.AiConfigRepository
+import io.codeforge.android.core.ai.security.ProjectPrivacyRules
 import io.codeforge.android.core.common.AppResult
 import io.codeforge.android.core.common.CodeForgeDispatchers
+import io.codeforge.android.core.context.indexer.ProjectContextManager
 import io.codeforge.android.core.designsystem.CodeForgeThemeId
 import io.codeforge.android.core.designsystem.colorsForTheme
 import io.codeforge.android.core.editor.BuiltInLanguageServerProvider
@@ -112,6 +115,9 @@ data class MainUiState(
     val gitBusy: Boolean = false,
     val gitStatusMessage: String? = null,
     val statusBanner: String? = null,
+    // AI Workspace
+    val showAiPanel: Boolean = false,
+    val hasEditorSelection: Boolean = false,
 ) {
     val activeTab: EditorTabState?
         get() = tabs.firstOrNull { it.uriString == activeTabUri }
@@ -133,6 +139,8 @@ class MainViewModel @Inject constructor(
     private val webPreviewServer: WebPreviewServer,
     private val gitRepository: GitRepository,
     private val gitCredentialStore: GitCredentialStore,
+    private val projectContextManager: ProjectContextManager,
+    private val aiConfigRepository: AiConfigRepository,
 ) : ViewModel() {
 
     val editorController = CodeEditorController()
@@ -258,6 +266,11 @@ class MainViewModel @Inject constructor(
         }
         loadDirectory(root.rootUriString, "")
         refreshGitSummary()
+        viewModelScope.launch {
+            val ws = aiConfigRepository.settings.first()
+            val rules = ws.projectPrivacyRules[root.rootUriString] ?: ProjectPrivacyRules()
+            projectContextManager.startIncrementalIndex(root, rules)
+        }
         // Auto-open src/main.py or first source file on initial open
         val rootChildren = dirChildrenCache[root.rootUriString].orEmpty()
         val srcDir = rootChildren.firstOrNull { it.isDirectory && it.name == "src" }
@@ -442,6 +455,46 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun onEditorSelectionChanged(uriString: String, hasSelection: Boolean) {
+        if (_uiState.value.activeTabUri != uriString) return
+        _uiState.update { it.copy(hasEditorSelection = hasSelection) }
+    }
+
+    fun applyExternalContentUpdate(uriString: String, newContent: String, banner: String) {
+        editorController.replaceDocumentText(uriString, newContent)
+        val root = _uiState.value.projectRoot
+        val updatedTab = _uiState.value.tabs.firstOrNull { it.uriString == uriString }
+        _uiState.update { state ->
+            state.copy(
+                tabs = state.tabs.map {
+                    if (it.uriString == uriString) {
+                        it.copy(content = newContent, savedContent = newContent, isDirty = false)
+                    } else {
+                        it
+                    }
+                },
+                currentSymbols = if (state.activeTabUri == uriString && updatedTab != null) {
+                    EditorSymbolExtractor.extractSymbols(newContent, updatedTab.language)
+                } else {
+                    state.currentSymbols
+                },
+                statusBanner = banner,
+            )
+        }
+        if (updatedTab != null) {
+            lspProvider.analyzeBuffer(uriString, updatedTab.fileName, updatedTab.language, newContent)
+            viewModelScope.launch {
+                draftStorage.clearDraft(uriString)
+                if (root != null) {
+                    val ws = aiConfigRepository.settings.first()
+                    val rules = ws.projectPrivacyRules[root.rootUriString] ?: ProjectPrivacyRules()
+                    projectContextManager.reindexFile(root, updatedTab.relativePath, uriString, newContent, rules)
+                }
+                refreshGitSummary()
+            }
+        }
+    }
+
     fun saveActiveFile() {
         val tab = _uiState.value.activeTab ?: return
         viewModelScope.launch {
@@ -468,6 +521,11 @@ class MainViewModel @Inject constructor(
                 }
                 if (tab.language == CodeLanguage.HTML || tab.language == CodeLanguage.CSS || tab.language == CodeLanguage.JAVASCRIPT) {
                     webPreviewServer.notifyFileChanged()
+                }
+                _uiState.value.projectRoot?.let { root ->
+                    val ws = aiConfigRepository.settings.first()
+                    val rules = ws.projectPrivacyRules[root.rootUriString] ?: ProjectPrivacyRules()
+                    projectContextManager.reindexFile(root, tab.relativePath, tab.uriString, text, rules)
                 }
                 refreshGitSummary()
             }
@@ -964,6 +1022,8 @@ class MainViewModel @Inject constructor(
     fun openPalette(prefix: String = "") = _uiState.update { it.copy(showCommandPalette = true, palettePrefix = prefix) }
     fun closePalette() = _uiState.update { it.copy(showCommandPalette = false) }
     fun setShowSettings(show: Boolean) = _uiState.update { it.copy(showSettings = show) }
+    fun setShowAiPanel(show: Boolean) = _uiState.update { it.copy(showAiPanel = show) }
+    fun toggleAiPanel() = _uiState.update { it.copy(showAiPanel = !it.showAiPanel) }
     fun toggleFindInFile() = _uiState.update { it.copy(showFindInFile = !it.showFindInFile) }
     fun dismissBanner() = _uiState.update { it.copy(statusBanner = null) }
 
@@ -972,6 +1032,11 @@ class MainViewModel @Inject constructor(
     }
 
     fun paletteCommands(): List<PaletteEntry.Command> = listOf(
+        PaletteEntry.Command("ai_chat", "AI: Open Workspace Chat", "Ask AI with file/project context"),
+        PaletteEntry.Command("ai_explain", "AI: Explain Code / Selection", "Explain active file or selection"),
+        PaletteEntry.Command("ai_refactor", "AI: Refactor Selection", "Propose diff patch for selection"),
+        PaletteEntry.Command("ai_docs", "AI: Generate Docs", "Propose documentation comments"),
+        PaletteEntry.Command("ai_convert", "AI: Convert Language", "Convert selection to target language"),
         PaletteEntry.Command("run", "Run Active File", "Execute with native/Termux/preview", "▶"),
         PaletteEntry.Command("save", "Save File", "Write active buffer to disk", "Ctrl+S"),
         PaletteEntry.Command("terminal", "Toggle Terminal Sheet", "Open or collapse bottom sheet"),
@@ -987,6 +1052,7 @@ class MainViewModel @Inject constructor(
     )
 
     override fun onCleared() {
+        projectContextManager.stopWatching()
         webPreviewServer.stop()
         super.onCleared()
     }

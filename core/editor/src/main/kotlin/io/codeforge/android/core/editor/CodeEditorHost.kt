@@ -49,6 +49,7 @@ fun CodeEditorHost(
     onFontSizeChanged: (Float) -> Unit,
     onTwoFingerTap: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectionChanged: (uriString: String, hasSelection: Boolean) -> Unit = { _, _ -> },
 ) {
     val colors: CodeForgeColors = CodeForgeTheme.colors
     val context = LocalContext.current
@@ -57,6 +58,7 @@ fun CodeEditorHost(
     val currentOnCursorChanged by rememberUpdatedState(onCursorChanged)
     val currentOnFontSizeChanged by rememberUpdatedState(onFontSizeChanged)
     val currentOnTwoFingerTap by rememberUpdatedState(onTwoFingerTap)
+    val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     val currentFontSize by rememberUpdatedState(fontSizeSp)
 
     val jetbrainsTypeface = remember(context) {
@@ -140,6 +142,7 @@ fun CodeEditorHost(
                     if (!controller.isSuppressingCallbacks()) {
                         val active = currentTab ?: return@subscribeEvent
                         currentOnCursorChanged(active.uriString, event.left.line, event.left.column)
+                        currentOnSelectionChanged(active.uriString, event.isSelected)
                     }
                 }
 

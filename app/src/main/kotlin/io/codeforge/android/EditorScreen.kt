@@ -2,35 +2,54 @@ package io.codeforge.android
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import io.codeforge.android.core.aiactions.chat.EditorAiAction
+import io.codeforge.android.feature.aichat.AiChatPanel
+import io.codeforge.android.feature.aichat.AiWorkspaceViewModel
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -132,6 +151,14 @@ private fun EditorWorkspaceScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val aiViewModel: AiWorkspaceViewModel = hiltViewModel()
+    val aiState by aiViewModel.uiState.collectAsState()
+    var pendingActionPrompt by remember { mutableStateOf<EditorAiAction?>(null) }
+    var actionInstructionInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(state.projectRoot) {
+        aiViewModel.bindProject(state.projectRoot)
+    }
 
     LaunchedEffect(state.statusBanner) {
         val msg = state.statusBanner ?: return@LaunchedEffect
@@ -263,6 +290,7 @@ private fun EditorWorkspaceScreen(
                             val next = if (state.sheetDetent == SheetDetent.COLLAPSED) SheetDetent.PEEK else SheetDetent.COLLAPSED
                             viewModel.setSheetDetent(next)
                         },
+                        onToggleAiPanel = viewModel::toggleAiPanel,
                         onOpenPalette = { viewModel.openPalette() },
                         onOpenSettings = { viewModel.setShowSettings(true) },
                     )
@@ -288,31 +316,206 @@ private fun EditorWorkspaceScreen(
                     )
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        if (state.activeTab != null) {
-                            CodeEditorHost(
-                                tab = state.activeTab,
-                                controller = viewModel.editorController,
-                                languageSupportManager = viewModel.languageSupportManager,
-                                fontSizeSp = state.settings.editorFontSizeSp,
-                                ligaturesEnabled = state.settings.ligaturesEnabled,
-                                tabWidth = state.settings.tabWidth,
-                                wordWrapEnabled = state.settings.wordWrapEnabled,
-                                onContentChanged = viewModel::onEditorContentChanged,
-                                onCursorChanged = viewModel::onEditorCursorChanged,
-                                onFontSizeChanged = viewModel::setFontSize,
-                                onTwoFingerTap = { viewModel.openPalette() },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                        val isWideLayout = this@BoxWithConstraints.maxWidth >= 720.dp
+                        if (isWideLayout && state.showAiPanel) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    if (state.activeTab != null) {
+                                        CodeEditorHost(
+                                            tab = state.activeTab,
+                                            controller = viewModel.editorController,
+                                            languageSupportManager = viewModel.languageSupportManager,
+                                            fontSizeSp = state.settings.editorFontSizeSp,
+                                            ligaturesEnabled = state.settings.ligaturesEnabled,
+                                            tabWidth = state.settings.tabWidth,
+                                            wordWrapEnabled = state.settings.wordWrapEnabled,
+                                            onContentChanged = viewModel::onEditorContentChanged,
+                                            onCursorChanged = viewModel::onEditorCursorChanged,
+                                            onFontSizeChanged = viewModel::setFontSize,
+                                            onTwoFingerTap = { viewModel.openPalette() },
+                                            onSelectionChanged = viewModel::onEditorSelectionChanged,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                }
+                                VerticalDivider(color = colors.outline)
+                                AiChatPanel(
+                                    providers = aiState.workspaceSettings.providers,
+                                    activeProvider = aiState.workspaceSettings.activeProvider,
+                                    messages = aiState.messages,
+                                    selectedContextChips = aiState.selectedContextChips,
+                                    hasActiveFile = state.activeTab != null,
+                                    hasSelection = state.hasEditorSelection,
+                                    isStreaming = aiState.isStreaming,
+                                    pendingCloudConsentProvider = aiState.pendingCloudConsentProvider,
+                                    lastUndoSnapshot = aiState.lastUndoSnapshot,
+                                    stalePatchMessage = aiState.stalePatchMessage,
+                                    onSelectProvider = aiViewModel::selectProvider,
+                                    onToggleContextChip = aiViewModel::toggleContextChip,
+                                    onSendMessage = { prompt ->
+                                        aiViewModel.sendChat(
+                                            prompt = prompt,
+                                            projectRoot = state.projectRoot,
+                                            activeTab = state.activeTab,
+                                            selection = viewModel.editorController.selectionInfo(),
+                                        )
+                                    },
+                                    onStopStreaming = aiViewModel::stopStreaming,
+                                    onNewChat = aiViewModel::startNewSession,
+                                    onOpenAiSettings = { viewModel.setShowSettings(true) },
+                                    onClosePanel = { viewModel.setShowAiPanel(false) },
+                                    onConfirmCloudConsent = aiViewModel::confirmCloudConsent,
+                                    onDismissCloudConsent = aiViewModel::dismissCloudConsent,
+                                    onTogglePatchHunk = aiViewModel::togglePatchHunk,
+                                    onApplyPatch = { proposal ->
+                                        aiViewModel.applyPatch(proposal, state.projectRoot) { uri, content, msg ->
+                                            viewModel.applyExternalContentUpdate(uri, content, msg)
+                                        }
+                                    },
+                                    onRejectPatch = aiViewModel::rejectPatch,
+                                    onUndoPatch = { snap ->
+                                        aiViewModel.undoLastPatch(snap) { uri, content, msg ->
+                                            viewModel.applyExternalContentUpdate(uri, content, msg)
+                                        }
+                                    },
+                                    onTriggerQuickAction = { action ->
+                                        val tab = state.activeTab ?: return@AiChatPanel
+                                        aiViewModel.runEditorAction(
+                                            action = action,
+                                            tab = tab,
+                                            selection = viewModel.editorController.selectionInfo(),
+                                            extraInstruction = "",
+                                            projectRoot = state.projectRoot,
+                                        )
+                                    },
+                                    modifier = Modifier.width(360.dp).fillMaxHeight(),
+                                )
+                            }
                         } else {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "Open a file from the drawer or press ⌘K",
-                                    color = colors.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.clickable { scope.launch { drawerState.open() } },
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    if (state.activeTab != null) {
+                                        CodeEditorHost(
+                                            tab = state.activeTab,
+                                            controller = viewModel.editorController,
+                                            languageSupportManager = viewModel.languageSupportManager,
+                                            fontSizeSp = state.settings.editorFontSizeSp,
+                                            ligaturesEnabled = state.settings.ligaturesEnabled,
+                                            tabWidth = state.settings.tabWidth,
+                                            wordWrapEnabled = state.settings.wordWrapEnabled,
+                                            onContentChanged = viewModel::onEditorContentChanged,
+                                            onCursorChanged = viewModel::onEditorCursorChanged,
+                                            onFontSizeChanged = viewModel::setFontSize,
+                                            onTwoFingerTap = { viewModel.openPalette() },
+                                            onSelectionChanged = viewModel::onEditorSelectionChanged,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "Open a file from the drawer or press ⌘K",
+                                                color = colors.onSurfaceVariant,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.clickable { scope.launch { drawerState.open() } },
+                                            )
+                                        }
+                                    }
+                                }
+                                if (state.showAiPanel) {
+                                    HorizontalDivider(color = colors.outline)
+                                    AiChatPanel(
+                                        providers = aiState.workspaceSettings.providers,
+                                        activeProvider = aiState.workspaceSettings.activeProvider,
+                                        messages = aiState.messages,
+                                        selectedContextChips = aiState.selectedContextChips,
+                                        hasActiveFile = state.activeTab != null,
+                                        hasSelection = state.hasEditorSelection,
+                                        isStreaming = aiState.isStreaming,
+                                        pendingCloudConsentProvider = aiState.pendingCloudConsentProvider,
+                                        lastUndoSnapshot = aiState.lastUndoSnapshot,
+                                        stalePatchMessage = aiState.stalePatchMessage,
+                                        onSelectProvider = aiViewModel::selectProvider,
+                                        onToggleContextChip = aiViewModel::toggleContextChip,
+                                        onSendMessage = { prompt ->
+                                            aiViewModel.sendChat(
+                                                prompt = prompt,
+                                                projectRoot = state.projectRoot,
+                                                activeTab = state.activeTab,
+                                                selection = viewModel.editorController.selectionInfo(),
+                                            )
+                                        },
+                                        onStopStreaming = aiViewModel::stopStreaming,
+                                        onNewChat = aiViewModel::startNewSession,
+                                        onOpenAiSettings = { viewModel.setShowSettings(true) },
+                                        onClosePanel = { viewModel.setShowAiPanel(false) },
+                                        onConfirmCloudConsent = aiViewModel::confirmCloudConsent,
+                                        onDismissCloudConsent = aiViewModel::dismissCloudConsent,
+                                        onTogglePatchHunk = aiViewModel::togglePatchHunk,
+                                        onApplyPatch = { proposal ->
+                                            aiViewModel.applyPatch(proposal, state.projectRoot) { uri, content, msg ->
+                                                viewModel.applyExternalContentUpdate(uri, content, msg)
+                                            }
+                                        },
+                                        onRejectPatch = aiViewModel::rejectPatch,
+                                        onUndoPatch = { snap ->
+                                            aiViewModel.undoLastPatch(snap) { uri, content, msg ->
+                                                viewModel.applyExternalContentUpdate(uri, content, msg)
+                                            }
+                                        },
+                                        onTriggerQuickAction = { action ->
+                                            val tab = state.activeTab ?: return@AiChatPanel
+                                            aiViewModel.runEditorAction(
+                                                action = action,
+                                                tab = tab,
+                                                selection = viewModel.editorController.selectionInfo(),
+                                                extraInstruction = "",
+                                                projectRoot = state.projectRoot,
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(rootMaxHeight * 0.52f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (state.hasEditorSelection && state.activeTab != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colors.surfaceDim)
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = CodeForgeSpacing.xs, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            for (action in EditorAiAction.entries) {
+                                AssistChip(
+                                    onClick = {
+                                        if (action == EditorAiAction.CONVERT_LANGUAGE ||
+                                            action == EditorAiAction.GENERATE_CODE ||
+                                            action == EditorAiAction.ASK
+                                        ) {
+                                            actionInstructionInput = ""
+                                            pendingActionPrompt = action
+                                        } else {
+                                            val tab = state.activeTab ?: return@AssistChip
+                                            viewModel.setShowAiPanel(true)
+                                            aiViewModel.runEditorAction(
+                                                action = action,
+                                                tab = tab,
+                                                selection = viewModel.editorController.selectionInfo(),
+                                                extraInstruction = "",
+                                                projectRoot = state.projectRoot,
+                                            )
+                                        }
+                                    },
+                                    label = { Text(action.label, style = MaterialTheme.typography.labelSmall) },
                                 )
                             }
                         }
@@ -361,7 +564,7 @@ private fun EditorWorkspaceScreen(
                     CodeForgeSpacing.symbolRailHeight
                 }
                 FloatingRunPill(
-                    visible = isRunnable && state.sheetDetent != SheetDetent.EXPANDED,
+                    visible = isRunnable && state.sheetDetent != SheetDetent.EXPANDED && !state.showAiPanel,
                     phase = state.runPhase,
                     elapsedMs = state.runElapsedMs,
                     isHtmlPreview = activeLang == CodeLanguage.HTML,
@@ -390,6 +593,29 @@ private fun EditorWorkspaceScreen(
                             is PaletteEntry.SymbolItem -> viewModel.editorController.jumpTo(entry.line, 1)
                             is PaletteEntry.GoToLine -> viewModel.editorController.jumpTo(entry.line, 1)
                             is PaletteEntry.Command -> when (entry.id) {
+                                "ai_chat" -> viewModel.setShowAiPanel(true)
+                                "ai_explain" -> state.activeTab?.let { tab ->
+                                    viewModel.setShowAiPanel(true)
+                                    aiViewModel.runEditorAction(
+                                        EditorAiAction.EXPLAIN, tab, viewModel.editorController.selectionInfo(), "", state.projectRoot,
+                                    )
+                                }
+                                "ai_refactor" -> state.activeTab?.let { tab ->
+                                    viewModel.setShowAiPanel(true)
+                                    aiViewModel.runEditorAction(
+                                        EditorAiAction.REFACTOR, tab, viewModel.editorController.selectionInfo(), "", state.projectRoot,
+                                    )
+                                }
+                                "ai_docs" -> state.activeTab?.let { tab ->
+                                    viewModel.setShowAiPanel(true)
+                                    aiViewModel.runEditorAction(
+                                        EditorAiAction.GENERATE_DOCS, tab, viewModel.editorController.selectionInfo(), "", state.projectRoot,
+                                    )
+                                }
+                                "ai_convert" -> {
+                                    actionInstructionInput = ""
+                                    pendingActionPrompt = EditorAiAction.CONVERT_LANGUAGE
+                                }
                                 "run" -> viewModel.runOrStopActiveFile()
                                 "save" -> viewModel.saveActiveFile()
                                 "terminal" -> {
@@ -417,6 +643,51 @@ private fun EditorWorkspaceScreen(
                 )
             }
         }
+    }
+
+    pendingActionPrompt?.let { action ->
+        AlertDialog(
+            onDismissRequest = { pendingActionPrompt = null },
+            title = { Text("AI ${action.label}") },
+            text = {
+                OutlinedTextField(
+                    value = actionInstructionInput,
+                    onValueChange = { actionInstructionInput = it },
+                    label = {
+                        Text(
+                            when (action) {
+                                EditorAiAction.CONVERT_LANGUAGE -> "Target language (e.g. Kotlin, Python, Rust)"
+                                EditorAiAction.GENERATE_CODE -> "Describe the code to generate"
+                                else -> "Ask about selection"
+                            },
+                        )
+                    },
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val tab = state.activeTab
+                        if (tab != null) {
+                            viewModel.setShowAiPanel(true)
+                            aiViewModel.runEditorAction(
+                                action = action,
+                                tab = tab,
+                                selection = viewModel.editorController.selectionInfo(),
+                                extraInstruction = actionInstructionInput,
+                                projectRoot = state.projectRoot,
+                            )
+                        }
+                        pendingActionPrompt = null
+                    },
+                ) { Text("Run") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingActionPrompt = null }) { Text("Cancel") }
+            },
+        )
     }
 
     val missingKind = state.missingRuntimePrompt

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -86,6 +87,7 @@ fun TopContextBar(
     onBreadcrumbClick: () -> Unit,
     onBranchClick: () -> Unit,
     onToggleTerminal: () -> Unit,
+    onToggleAiPanel: () -> Unit,
     onOpenPalette: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -165,6 +167,15 @@ fun TopContextBar(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                 )
             }
+        }
+
+        IconButton(onClick = onToggleAiPanel, modifier = Modifier.size(34.dp)) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = "Toggle AI workspace",
+                tint = colors.primary,
+                modifier = Modifier.size(16.dp),
+            )
         }
 
         IconButton(onClick = onToggleTerminal, modifier = Modifier.size(34.dp)) {
