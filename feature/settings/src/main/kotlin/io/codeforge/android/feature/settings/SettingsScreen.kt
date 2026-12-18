@@ -75,6 +75,7 @@ fun SettingsScreen(
     onInstallRuntime: (RuntimeKind) -> Unit,
     onUninstallRuntime: (RuntimeKind) -> Unit,
     onSaveGitIdentity: (name: String, email: String, token: String) -> Unit,
+    onOpenAiSettings: () -> Unit = {},
 ) {
     val colors = CodeForgeTheme.colors
     val clipboard = LocalClipboardManager.current
@@ -291,6 +292,20 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(CodeForgeSpacing.sm))
                 Button(onClick = { onSaveGitIdentity(gitName, gitEmail, gitToken) }) {
                     Text("Save Git Credentials")
+                }
+            }
+
+            item {
+                HorizontalDivider(color = colors.outline)
+                SectionTitle("AI Workspace")
+                Text(
+                    text = "Configure cloud/local AI providers, API keys (Keystore encrypted), privacy filters, and context index.",
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(modifier = Modifier.height(CodeForgeSpacing.xs))
+                OutlinedButton(onClick = onOpenAiSettings) {
+                    Text("Configure AI Models & Privacy")
                 }
             }
 

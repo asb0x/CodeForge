@@ -52,6 +52,7 @@ import io.codeforge.android.feature.aichat.AiChatPanel
 import io.codeforge.android.feature.aichat.AiPanelTab
 import io.codeforge.android.feature.aichat.AiWorkspaceViewModel
 import io.codeforge.android.feature.aireview.AiReviewScreen
+import io.codeforge.android.feature.aisettings.AiSettingsScreen
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -115,6 +116,16 @@ fun CodeForgeRoot(
                     onInstallRuntime = viewModel::installDynamicRuntime,
                     onUninstallRuntime = viewModel::uninstallDynamicRuntime,
                     onSaveGitIdentity = viewModel::saveGitIdentity,
+                    onOpenAiSettings = {
+                        viewModel.setShowSettings(false)
+                        viewModel.setShowAiSettings(true)
+                    },
+                )
+            }
+            state.showAiSettings -> {
+                AiSettingsScreen(
+                    projectRoot = state.projectRoot,
+                    onBack = { viewModel.setShowAiSettings(false) },
                 )
             }
             state.showAiReview -> {
@@ -391,7 +402,7 @@ private fun EditorWorkspaceScreen(
                                     },
                                     onStopStreaming = aiViewModel::stopStreaming,
                                     onNewChat = aiViewModel::startNewSession,
-                                    onOpenAiSettings = { viewModel.setShowSettings(true) },
+                                    onOpenAiSettings = { viewModel.setShowAiSettings(true) },
                                     onClosePanel = { viewModel.setShowAiPanel(false) },
                                     onConfirmCloudConsent = aiViewModel::confirmCloudConsent,
                                     onDismissCloudConsent = aiViewModel::dismissCloudConsent,
@@ -491,7 +502,7 @@ private fun EditorWorkspaceScreen(
                                         },
                                         onStopStreaming = aiViewModel::stopStreaming,
                                         onNewChat = aiViewModel::startNewSession,
-                                        onOpenAiSettings = { viewModel.setShowSettings(true) },
+                                        onOpenAiSettings = { viewModel.setShowAiSettings(true) },
                                         onClosePanel = { viewModel.setShowAiPanel(false) },
                                         onConfirmCloudConsent = aiViewModel::confirmCloudConsent,
                                         onDismissCloudConsent = aiViewModel::dismissCloudConsent,
@@ -678,6 +689,7 @@ private fun EditorWorkspaceScreen(
                                     viewModel.setShowAiPanel(true)
                                 }
                                 "ai_review" -> viewModel.setShowAiReview(true)
+                                "ai_settings" -> viewModel.setShowAiSettings(true)
                                 "run" -> viewModel.runOrStopActiveFile()
                                 "save" -> viewModel.saveActiveFile()
                                 "terminal" -> {

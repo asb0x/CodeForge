@@ -77,6 +77,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:ai-chat"))
     implementation(project(":feature:ai-review"))
+    implementation(project(":feature:ai-settings"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
